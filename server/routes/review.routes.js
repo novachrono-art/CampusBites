@@ -27,17 +27,20 @@ import {
 
 export function createReviewRouters({
   envConfig = env,
-  repos = createMongooseReviewRepos({ logger }),
+  repos: injectedRepos,
   requireDatabase = defaultRequireDatabase,
   findUserById = (userId) => User.findById(userId).exec(),
   disableRateLimit = false,
   clock,
   auditLogger,
 } = {}) {
+  const repos = injectedRepos || createMongooseReviewRepos({ logger });
   const resolvedAuditLogger =
     auditLogger !== undefined
       ? auditLogger
-      : createAuditLogger({ auditRepo: createMongooseAdminRepos().auditRepo, logger });
+      : injectedRepos
+        ? null
+        : createAuditLogger({ auditRepo: createMongooseAdminRepos().auditRepo, logger });
   const service = createReviewService({
     ...repos,
     priorWeight: envConfig.RATING_PRIOR_WEIGHT ?? 5,
@@ -103,19 +106,22 @@ export function createReviewRouters({
 
   // Mounted at /api/v1/admin
   const adminReviewRouter = Router();
-  adminReviewRouter.use(requireDatabase, authenticate, requireRoles('admin'));
+  const adminGuard = [requireDatabase, authenticate, requireRoles('admin')];
   adminReviewRouter.get(
     '/reviews',
+    ...adminGuard,
     validate({ query: adminModerationQueueQuerySchema }),
     asyncHandler(controller.listModerationQueue)
   );
   adminReviewRouter.patch(
     '/reviews/:reviewId/moderate',
+    ...adminGuard,
     validate({ params: reviewIdParamsSchema, body: moderateReviewBodySchema }),
     asyncHandler(controller.moderateReview)
   );
   adminReviewRouter.post(
     '/ratings/reconcile',
+    ...adminGuard,
     validate({ body: reconcileRatingsBodySchema }),
     asyncHandler(controller.reconcileRatings)
   );

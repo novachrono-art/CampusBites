@@ -2,10 +2,19 @@
 
 ## Summary
 
-- **Current Phase:** Phase 10 — Canteen Manager Dashboard (**Complete**)
-- **Completed Phases:** Phase 0 (Planning & Documentation), Phase 1 (Project Initialisation), Phase 2 (Database Engineering), UI Cleanup, Phase 3 (Authentication and Authorisation + Brevo Email-Only MVP OTP), Phase 4 (UI and Design System), Phase 5 (Canteen Management), Phase 6 (Dish and Menu Management), Phase 7 (Food Discovery, Search and Filtering), Phase 8 (Ratings, Reviews and Popularity Ranking), Phase 10 (Canteen Manager Dashboard)
-- **Implementation Status:** Dedicated responsive Canteen Manager Dashboard is implemented and verified at `/manage/canteens/:canteenId/dashboard`, backed by real MongoDB aggregation pipelines (`GET /api/v1/manager/canteens/:canteenId/analytics` and `/reviews`). Displays dish counts, available/unavailable breakdowns, honest average rating (`Not rated yet` when 0 reviews), visible review count, top-rated/lowest-rated/most-reviewed rankings (explicitly distinguishing dishes with insufficient ratings), recent student reviews (without private student email/phone), and quick menu/canteen actions (Add dish, Edit canteen, Manage menu). Strict backend RBAC and canteen ownership (`403` for unassigned canteens) enforced on every endpoint.
-- **Next Recommended Phase:** **Favourites & Administrator Console** (server-backed student saved dishes, admin analytics, user/role management, moderation queue console, and audit logs).
+- **Current Phase:** Phase 11 — Administrator Dashboard (**Complete**)
+- **Completed Phases:** Phase 0 (Planning & Documentation), Phase 1 (Project Initialisation), Phase 2 (Database Engineering), UI Cleanup, Phase 3 (Authentication and Authorisation + Brevo Email-Only MVP OTP), Phase 4 (UI and Design System), Phase 5 (Canteen Management), Phase 6 (Dish and Menu Management), Phase 7 (Food Discovery, Search and Filtering), Phase 8 (Ratings, Reviews and Popularity Ranking), Phase 10 (Canteen Manager Dashboard), Phase 11 (Administrator Dashboard)
+- **Implementation Status:** Secure administrator console is implemented at `/admin` (role-gated UI) backed by admin-only REST endpoints (`/api/v1/admin/overview`, `/analytics`, `/users`, `/users/:userId`, `/audit-logs`). Includes platform overview and analytics, paginated/filterable user management with role changes and account activation/suspension, canteen creation/management and manager assignment (via the existing admin canteen manager UI linked from the console), category management, review moderation queue with confirmation dialogs, and an audit log viewer. Sensitive operations write `AuditLog` entries (role changes, suspensions/activation, review moderation, rating reconciliation, canteen and category changes, admin provisioning). The last active administrator cannot be demoted, suspended, or deleted (`422 INVALID_STATE`). Initial administrator provisioning uses a documented manual-credentials CLI (`npm run admin:provision`) with no hardcoded accounts or passwords.
+- **Next Recommended Phase:** **Favourites (server-backed)** and **Security Hardening / Performance & Load Testing** (remaining hardening pass, Redis adapter, k6 load test, server-backed favourites).
+
+## Completed Deliverables (Phase 11)
+
+- **Audit Trail:** `server/models/AuditLog.js` (indexed `auditlogs` collection) and `server/services/auditLog.service.js`; exported in `server/models/index.js`.
+- **Admin Backend:** `server/services/adminRepositories.js` (user search/filter, active-admin counting, session revocation, canteen manager cleanup, audit log pagination, platform overview/analytics aggregations), `server/services/admin.service.js` (last-admin guard, role/status updates, audit writes), `server/controllers/admin.controller.js`, `server/validators/admin.validator.js`, and `server/routes/admin.routes.js` mounted at `/api/v1/admin` behind `requireDatabase + authenticate + requireRoles('admin')`.
+- **Audit Hooks:** Review moderation (`review.moderated`) and rating reconciliation (`ratings.reconciled`) in `review.service.js`; canteen lifecycle/manager assignment in `canteen.service.js`; category lifecycle in `dish.service.js`. Admin review router guards are now applied per-route so `/api/v1/admin/*` admin routes compose cleanly.
+- **Admin Provisioning Command:** `server/services/adminProvision.service.js` and `server/scripts/provisionAdmin.js` (`npm run admin:provision -- --name ... --email ... --password ...`, or `ADMIN_PROVISION_PASSWORD` env var). Validates strength, hashes with bcrypt cost 12, rejects duplicates (`409`), writes `admin.provisioned` audit entry, never prints or logs the password.
+- **Frontend Admin Console:** `src/features/admin/adminApi.js` and `src/pages/AdminConsolePage.jsx` (`/admin`) with tabs for Overview, Analytics, Users (search, role/status filters, pagination, role change and suspend/activate confirmation dialogs), Moderation (status queue, destructive confirmation dialog), Canteens (links to `/manage/canteens` for create/edit/archive/manager assignment), Categories (opens existing category manager), and Audit log (action/target filters, pagination). Added admin console shortcut to `AccountPage.jsx` and admin-only route in `src/app/router.jsx`.
+- **Automated Verification:** 21 Vitest files (**123/123 tests passed**), ESLint 0 errors, Vite production build green. Added `tests/integration/admin.test.js` (10 tests) covering RBAC on all admin endpoints, privilege-escalation/mass-assignment rejection, user filtering/pagination, role/status/audit behavior with session revocation, last-active-admin protection, overview/analytics, audit log filtering, review moderation/reconciliation audit hooks, and provisioning validation/creation/duplicate rejection.
 
 ## Completed Deliverables (Phase 10)
 
@@ -97,8 +106,8 @@
 - **Deferred (Future Release — Operational Costs):** Mobile number registration/login and SMS OTP verification (`ENABLE_SMS_AUTH=false`; schemas and `smsProvider.js` retained for future activation)
 - Student engagement (Ratings, reviews, report review, server-backed favourites)
 - Manager analytics & feedback views
-- Administrator console (platform analytics, users/roles, moderation queue, audit logs)
-- Optional future models (`ReviewReport`, `PriceHistory`, `AuditLog`)
+- Optional future models (`ReviewReport`, `PriceHistory`)
+- Server-backed student favourites
 - Security hardening, query explain tuning, Redis adapter, k6 load testing
 
 ## Remaining External Integrations & Required Credentials

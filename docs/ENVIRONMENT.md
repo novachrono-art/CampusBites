@@ -10,6 +10,8 @@ All credentials are read **exclusively on the server** via `process.env`. Never 
 
 ## 2. Variable Reference (`.env.example`)
 
+> **Administrator provisioning:** No new environment variable is required for the admin console. The one-time CLI `npm run admin:provision` reads `--name`, `--email`, and `--password` flags, or the optional `ADMIN_PROVISION_PASSWORD` variable (recommended over the flag to keep the password out of shell history). Never commit an admin password or store it in `.env`.
+
 | Variable | Default / Example | Required From | Purpose |
 | --- | --- | --- | --- |
 | `PORT` | `8080` (AI Studio preview uses `3000`) | Phase 1 | HTTP server listen port. Server honors `process.env.PORT` with dev fallback `3000`. |

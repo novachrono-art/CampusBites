@@ -2,6 +2,20 @@
 
 All notable phase-level changes are recorded here.
 
+## [Phase 11] — Administrator Dashboard — 2026-12-19
+
+### Added
+- `AuditLog` Mongoose model (`server/models/AuditLog.js`) with indexes for action, target, actor, and time queries; added to `server/models/index.js`.
+- Audit trail service (`server/services/auditLog.service.js`) and audit hooks across review moderation/reconciliation (`review.service.js`), canteen lifecycle/manager assignment (`canteen.service.js`), and category lifecycle (`dish.service.js`).
+- Admin backend: `admin.validator.js`, `adminRepositories.js`, `admin.service.js`, `admin.controller.js`, and `admin.routes.js` mounted under `/api/v1/admin` (`/overview`, `/analytics`, `/users`, `/users/:userId`, `/audit-logs`) with strict admin-only auth, `.strict()` Zod validation, last-active-administrator protection (`422 INVALID_STATE`), session revocation on suspension/deletion, and canteen manager cleanup on role change.
+- Initial administrator provisioning CLI: `server/services/adminProvision.service.js`, `server/scripts/provisionAdmin.js`, and `npm run admin:provision` (manual credentials only, bcrypt hashed, no hardcoded/default passwords).
+- Admin console frontend: `src/features/admin/adminApi.js`, `src/pages/AdminConsolePage.jsx` (`/admin`), admin-only route in `src/app/router.jsx`, and admin console shortcut in `src/pages/AccountPage.jsx` (overview, analytics, users, moderation, canteens, categories, audit log; confirmation dialogs for destructive actions).
+- `tests/integration/admin.test.js` covering admin RBAC, privilege-escalation prevention, last-admin protection, audit logging, analytics/overview, moderation audit hooks, and admin provisioning.
+
+### Changed
+- Admin review router guards in `server/routes/review.routes.js` now apply per-route so admin routers under `/api/v1/admin` compose without cross-intercepting.
+- Updated `docs/SECURITY.md`, `docs/API_CONTRACTS.md`, `docs/DATABASE.md`, `docs/DECISIONS.md` (ADR-015), `docs/TESTING.md`, and `docs/PROJECT_STATUS.md`.
+
 ## [Phase 10] — Canteen Manager Dashboard — 2026-12-19
 
 ### Added

@@ -26,7 +26,7 @@ Dish 1 ────────── * Review
 Dish 1 ────────── * Favourite
 ```
 
-*(Note: Optional future collections `ReviewReport`, `PriceHistory`, and `AuditLog` remain planned for Phases 5–7 and are not implemented yet.)*
+*(Note: Optional future collections `ReviewReport` and `PriceHistory` remain planned and are not implemented yet. `AuditLog` is implemented in Phase 11.)*
 
 ## 3. Archival & Deletion Policy
 
@@ -210,17 +210,38 @@ Dish 1 ────────── * Favourite
 
 ---
 
-### 4.7 `refreshsessions` (`RefreshSession.js`)
+### 4.7 `auditlogs` (`AuditLog.js`)
+
+| Field | Type | Constraints / Notes |
+| --- | --- | --- |
+| `actorId` | ObjectId | Ref `User`, nullable (`null` for system/CLI actions) |
+| `actorRole` | String | Max 40, default `system` |
+| `actorName` | String | Max 80 |
+| `action` | String | Required, lowercase, max 80 (e.g. `user.role_changed`, `user.suspended`, `review.moderated`) |
+| `targetType` | String | Required, enum: `user` \| `review` \| `canteen` \| `category` \| `rating` \| `system` |
+| `targetId` | String | Max 120 |
+| `summary` | String | Max 300 |
+| `metadata` | Mixed | Structured before/after snapshot and optional reason (never secrets or password hashes) |
+| `requestId` | String | Max 120 |
+| `createdAt` | Date | Immutable timestamp (`updatedAt: false`) |
+
+**Indexes:**
+- `idx_audit_created`: `{ createdAt: -1, _id: -1 }`
+- `idx_audit_action_created`: `{ action: 1, createdAt: -1 }`
+- `idx_audit_target_created`: `{ targetType: 1, targetId: 1, createdAt: -1 }`
+- `idx_audit_actor_created`: `{ actorId: 1, createdAt: -1 }`
+
+### 4.8 `refreshsessions` (`RefreshSession.js`)
 
 - Fields: `userId`, `tokenHash` (`select: false`), `familyId`, `replacedByHash` (`select: false`), `revokedAt`, `revokedReason`, `expiresAt`, `userAgent`, `ipHash`, timestamps.
 - Indexes: `uniq_refresh_token_hash` (unique), `idx_refresh_user_active`, `idx_refresh_family`, `ttl_refresh_session_expiry` (`expireAfterSeconds: 0`).
 
-### 4.8 `verificationchallenges` (`VerificationChallenge.js`)
+### 4.9 `verificationchallenges` (`VerificationChallenge.js`)
 
 - Fields: `userId` (optional), `channel` (`email` | `sms`), `purpose` (`email_verify` | `phone_verify` | `phone_login`), `target` (validated against channel format), `codeHash` (`select: false`), `attempts`, `maxAttempts` (`1..10`, default `5`), `consumedAt`, `expiresAt`, timestamps.
 - Indexes: `idx_challenge_target_purpose`, `idx_challenge_user_purpose`, `ttl_verification_challenge_expiry` (`expireAfterSeconds: 0`).
 
-### 4.9 `passwordresettokens` (`PasswordResetToken.js`)
+### 4.10 `passwordresettokens` (`PasswordResetToken.js`)
 
 - Fields: `userId`, `tokenHash` (`select: false`), `usedAt`, `expiresAt`, `requestedIpHash`, timestamps.
 - Indexes: `uniq_reset_token_hash` (unique), `idx_reset_user_unused`, `ttl_password_reset_expiry` (`expireAfterSeconds: 0`).

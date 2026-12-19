@@ -43,17 +43,20 @@ const uploadSingleImage = multer({
 
 export function createDishRouters({
   envConfig = env,
-  repos = createMongooseDishRepos(),
+  repos: injectedRepos,
   cloudinaryProvider = createCloudinaryProvider({ envConfig }),
   requireDatabase = defaultRequireDatabase,
   findUserById = (userId) => User.findById(userId).exec(),
   clock,
   auditLogger,
 } = {}) {
+  const repos = injectedRepos || createMongooseDishRepos();
   const resolvedAuditLogger =
     auditLogger !== undefined
       ? auditLogger
-      : createAuditLogger({ auditRepo: createMongooseAdminRepos().auditRepo, logger });
+      : injectedRepos
+        ? null
+        : createAuditLogger({ auditRepo: createMongooseAdminRepos().auditRepo, logger });
   const service = createDishService({
     ...repos,
     cloudinaryProvider,

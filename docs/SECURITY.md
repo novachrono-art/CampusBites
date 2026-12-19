@@ -35,7 +35,11 @@ All checks run exclusively on the backend (frontend hiding is UX only):
 - **Canteen Ownership (`canteenAccess.js`):** For every manager mutation/read on a canteen or dish, load the authoritative `canteenId` from the DB (never trust a client-supplied `canteenId` on dish updates) and verify `req.user.assignedCanteenIds.includes(canteenId)`. Admins bypass ownership checks.
 - **Review Ownership:** `PATCH /reviews/:id` and `DELETE /reviews/:id` verify `review.userId.equals(req.user._id)`.
 - **Mass Assignment Prevention:** Zod validators strip unknown keys; controllers pass explicit allowlisted fields to services (a user can never submit `role: "admin"`, `status: "active"`, `avgRating: 5`, or `assignedCanteenIds`).
-- **Suspended Accounts:** Auth middleware rejects `status === 'suspended'` users even if their access token has not yet expired.
+- **Suspended Accounts:** Auth middleware rejects `status === 'suspended'` users even if their access token has not yet expired. Suspending, deleting, or changing the role of a user through the admin console also revokes that user's active refresh sessions.
+- **Administrator Console (`/api/v1/admin/*`):** Every admin endpoint (overview, analytics, users, audit logs) is guarded by `authenticate` + `requireRoles('admin')` and a live database check. Non-admin roles receive `403`; guests and suspended/deleted accounts receive `401`/`403`.
+- **Last Active Administrator Protection:** The backend refuses (`422 INVALID_STATE`) any role change, suspension, or deletion that would leave zero active administrators. The check counts active admins excluding the target and runs before any write.
+- **Admin Mass Assignment Prevention:** `PATCH /api/v1/admin/users/:userId` accepts only `role`, `accountStatus`, and optional `reason` via `.strict()` Zod validation. Fields such as `isEmailVerified`, `passwordHash`, `assignedCanteenIds`, or unknown keys are rejected (`400`).
+- **Initial Administrator Provisioning:** `npm run admin:provision` creates the first admin from manually supplied `--name`, `--email`, and `--password` (or `ADMIN_PROVISION_PASSWORD`). It has no hardcoded or default credentials, rejects passwords under 12 characters or without letters and numbers, hashes with bcrypt cost 12, marks the email verified, refuses duplicate emails (`409`), and writes an `admin.provisioned` audit entry. The password is never logged or echoed.
 
 ## 5. Input Validation & Injection Defense
 
@@ -71,5 +75,6 @@ All checks run exclusively on the backend (frontend hiding is UX only):
 
 - Structured JSON logger automatically redacts keys matching `password`, `passwordHash`, `token`, `authorization`, `cookie`, `otp`, `code`, `secret`, `mongodb_uri`, `apiKey`, `smtp`.
 - Never send stack traces, raw Mongoose errors, or internal file paths in API responses (`NODE_ENV=production`).
-- Maintain `AuditLog` entries for role changes, suspensions, canteen assignments, review moderation, and dish archiving.
+- Maintain `AuditLog` entries for role changes, suspensions, canteen assignments, review moderation, and dish archiving. Implemented actions include `user.role_changed`, `user.suspended`, `user.activated`, `user.deleted`, `review.moderated`, `ratings.reconciled`, `canteen.created`, `canteen.updated`, `canteen.archived`, `canteen.restored`, `canteen.managers_updated`, `category.created`, `category.updated`, `category.archived`, `category.restored`, and `admin.provisioned`. Entries store actor, role, target type/id, summary, structured metadata, request ID, and timestamp; they are readable only by admins via `GET /api/v1/admin/audit-logs`.
+- Audit write failures are logged as warnings and never expose secrets; sensitive mutations still return their result only after the operation succeeds.
 - Run `npm audit` periodically before production launch.

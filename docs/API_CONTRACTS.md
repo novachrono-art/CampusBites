@@ -2,7 +2,7 @@
 
 All endpoints are versioned under `/api/v1` and return JSON using a consistent envelope. Keep this document synchronized with actual implemented routes.
 
-> **Status:** `/api/v1/health`, `/api/v1/auth/*`, `/api/v1/users/me*`, `/api/v1/canteens*`, `/api/v1/manager/canteens*`, `/api/v1/manager/canteens/:canteenId/analytics`, `/api/v1/manager/canteens/:canteenId/reviews`, `/api/v1/admin/canteens*`, `/api/v1/categories`, `/api/v1/dishes`, `/api/v1/dishes/home`, `/api/v1/dishes/top-rated`, `/api/v1/dishes/trending`, `/api/v1/dishes/:dishId`, `/api/v1/dishes/:dishId/reviews*`, `/api/v1/reviews/*`, `/api/v1/admin/reviews*`, `/api/v1/admin/ratings/reconcile`, `/api/v1/manager/canteens/:canteenId/dishes`, `/api/v1/manager/dishes/*`, `/api/v1/uploads/image`, `/api/v1/admin/categories*`, and `/api/v1/*` JSON 404 fallback are **implemented** (Phases 1, 3, 5, 6, 7, 8 & 10). All other endpoints below remain **planned specifications**.
+> **Status:** `/api/v1/health`, `/api/v1/auth/*`, `/api/v1/users/me*`, `/api/v1/canteens*`, `/api/v1/manager/canteens*`, `/api/v1/manager/canteens/:canteenId/analytics`, `/api/v1/manager/canteens/:canteenId/reviews`, `/api/v1/admin/canteens*`, `/api/v1/categories`, `/api/v1/dishes`, `/api/v1/dishes/home`, `/api/v1/dishes/top-rated`, `/api/v1/dishes/trending`, `/api/v1/dishes/:dishId`, `/api/v1/dishes/:dishId/reviews*`, `/api/v1/reviews/*`, `/api/v1/admin/reviews*`, `/api/v1/admin/ratings/reconcile`, `/api/v1/manager/canteens/:canteenId/dishes`, `/api/v1/manager/dishes/*`, `/api/v1/uploads/image`, `/api/v1/admin/categories*`, `/api/v1/admin/overview`, `/api/v1/admin/analytics`, `/api/v1/admin/users*`, `/api/v1/admin/audit-logs`, and `/api/v1/*` JSON 404 fallback are **implemented** (Phases 1, 3, 5, 6, 7, 8, 10 & 11). All other endpoints below remain **planned specifications**.
 
 ## 1. Standard Envelopes
 
@@ -132,15 +132,17 @@ All endpoints require `role` in `['canteen_manager', 'admin']` AND (for `canteen
 | POST | `/api/v1/uploads/image` | Manager/Admin | **Implemented (Phase 6)** — Upload validated image (`multipart/form-data`, max 5 MB, JPEG/PNG/WebP + magic-byte check) to Cloudinary under `campusbites/canteens/<canteenId>`. Returns `503 SERVICE_NOT_CONFIGURED` if unconfigured. |
 | DELETE | `/api/v1/uploads/image` | Manager/Admin | **Implemented (Phase 6)** — Delete Cloudinary asset strictly owned by target canteen (`403` cross-canteen or traversal). |
 
-## 8. Administrator Console (Phase 7)
+## 8. Administrator Console (Implemented — Phase 11)
 
-All endpoints require `role === 'admin'`.
+All endpoints require `role === 'admin'`, an active account, and a live database connection (`401` for guests, `403` for non-admins/suspended accounts).
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| GET | `/api/v1/admin/analytics` | Admin | Platform metrics (users, canteens, dishes, reviews, flagged count, rating trends) |
-| GET | `/api/v1/admin/users` | Admin | Paginated/searchable users (`q`, `role`, `status`) |
-| PATCH | `/api/v1/admin/users/:userId` | Admin | Update `role`, `status`, or `assignedCanteenIds` (writes `AuditLog`) |
+| GET | `/api/v1/admin/overview` | Admin | **Implemented (Phase 11)** — Platform overview counts: users (total/active/suspended/students/managers/admins), canteens, categories, dishes, visible/flagged/moderated reviews, reviews in last 7 days, audit event count. |
+| GET | `/api/v1/admin/analytics` | Admin | **Implemented (Phase 11)** — Platform analytics (`limit` 1..20, default 5): users by role/status and last-30-day signups, reviews by moderation status, visible rating average and breakdown, top canteens by reviews, top-rated dishes by Bayesian weighted score. |
+| GET | `/api/v1/admin/users` | Admin | **Implemented (Phase 11)** — Paginated/searchable users (`q`, `role`: `all`\|`student`\|`canteen_manager`\|`admin`, `status`: `all`\|`active`\|`suspended`\|`deleted`, `page`, `limit` max 50). Never exposes password hashes. |
+| GET | `/api/v1/admin/users/:userId` | Admin | **Implemented (Phase 11)** — Single user detail (`404` if missing). |
+| PATCH | `/api/v1/admin/users/:userId` | Admin | **Implemented (Phase 11)** — Update `role` and/or `accountStatus` (`active`\|`suspended`\|`deleted`) with optional `reason` (max 300). Rejects unknown fields (`400`). Blocks demoting/suspending/deleting the last active administrator (`422 INVALID_STATE`). Changing away from `canteen_manager` clears canteen assignments and removes the user from canteen manager lists. Suspending/deleting revokes refresh sessions. Writes `AuditLog`. |
 | GET | `/api/v1/admin/canteens` | Admin | **Implemented (Phase 5)** — Paginated list of all canteens (`q`, `campusZone`, `status`: `all`\|`active`\|`archived`). |
 | GET | `/api/v1/admin/canteens/managers` | Admin | **Implemented (Phase 5)** — Paginated list of active `canteen_manager` accounts for assignment. |
 | POST | `/api/v1/admin/canteens` | Admin | **Implemented (Phase 5)** — Create new canteen (auto-slugifies or validates unique slug, optional `managerIds`). |
@@ -153,9 +155,12 @@ All endpoints require `role === 'admin'`.
 | GET | `/api/v1/admin/categories` | Admin | **Implemented (Phase 6)** — List all categories including archived. |
 | POST | `/api/v1/admin/categories` | Admin | **Implemented (Phase 6)** — Create food category (`409` on duplicate slug). |
 | PATCH | `/api/v1/admin/categories/:categoryId` | Admin | **Implemented (Phase 6)** — Update name, slug, order, description, or archive flag (`isActive`). |
-| GET | `/api/v1/admin/reports` | Admin | Moderation queue (`status`: `open`\|`dismissed`\|`action_taken`) |
-| PATCH | `/api/v1/admin/reports/:reportId` | Admin | Dismiss report or hide/remove target review (recomputes rating + writes `AuditLog`) |
-| GET | `/api/v1/admin/audit-logs` | Admin | Paginated audit trail (`action`, `targetType`, `actorId`) |
+| GET | `/api/v1/admin/reviews` | Admin | **Implemented (Phase 8)** — Moderation queue (`status`: `all`\|`visible`\|`flagged`\|`hidden`\|`removed`, `page`, `limit` max 50). |
+| PATCH | `/api/v1/admin/reviews/:reviewId/moderate` | Admin | **Implemented (Phase 8/11)** — Moderate review status + reason; recomputes dish & canteen aggregates and writes a `review.moderated` audit entry. |
+| POST | `/api/v1/admin/ratings/reconcile` | Admin | **Implemented (Phase 8/11)** — Recompute rating/trending aggregates (`dishId?`, `dryRun?`); writes a `ratings.reconciled` audit entry. |
+| GET | `/api/v1/admin/reports` | Admin | Moderation queue (`status`: `open`\|`dismissed`\|`action_taken`) — **planned** |
+| PATCH | `/api/v1/admin/reports/:reportId` | Admin | Dismiss report or hide/remove target review (recomputes rating + writes `AuditLog`) — **planned** |
+| GET | `/api/v1/admin/audit-logs` | Admin | **Implemented (Phase 11)** — Paginated audit trail (`action`, `targetType`: `all`\|`user`\|`review`\|`canteen`\|`category`\|`rating`\|`system`, `actorId`, `page`, `limit` max 50). `meta.actions` lists distinct actions for filters. |
 
 ## 9. Role-Based Access Control Summary
 

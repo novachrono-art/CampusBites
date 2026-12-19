@@ -30,16 +30,19 @@ import {
 
 export function createCanteenRouters({
   envConfig = env,
-  repos = createMongooseCanteenRepos(),
+  repos: injectedRepos,
   requireDatabase = defaultRequireDatabase,
   findUserById = (userId) => User.findById(userId).exec(),
   clock,
   auditLogger,
 } = {}) {
+  const repos = injectedRepos || createMongooseCanteenRepos();
   const resolvedAuditLogger =
     auditLogger !== undefined
       ? auditLogger
-      : createAuditLogger({ auditRepo: createMongooseAdminRepos().auditRepo });
+      : injectedRepos
+        ? null
+        : createAuditLogger({ auditRepo: createMongooseAdminRepos().auditRepo });
   const service = createCanteenService({
     ...repos,
     clock,

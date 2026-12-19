@@ -425,6 +425,7 @@ export function createReviewService({
         throw AppError.notFound('Review was not found.');
       }
 
+      const previousStatus = existing.moderationStatus;
       const updated = await reviewRepo.updateById(
         reviewId,
         {
@@ -449,9 +450,9 @@ export function createReviewService({
         action: 'review.moderated',
         targetType: 'review',
         targetId: existing._id ?? existing.id,
-        summary: `Review moderation status changed from ${existing.moderationStatus} to ${moderationStatus}.`,
+        summary: `Review moderation status changed from ${previousStatus} to ${moderationStatus}.`,
         metadata: {
-          from: { moderationStatus: existing.moderationStatus },
+          from: { moderationStatus: previousStatus },
           to: { moderationStatus },
           moderationReason: moderationReason || '',
           dishId: String(existing.dishId),

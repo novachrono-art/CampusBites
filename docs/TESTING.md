@@ -62,6 +62,10 @@ Only record tests that were **actually executed** and their honest results. Neve
 | 2026-12-19 | Phase 8 | `npm run lint` & `npm run build` | Passed | Fixed `react-hooks/set-state-in-effect` in `ReviewForm.jsx`; Vite build succeeded (`1872 modules transformed`). |
 | 2026-12-19 | Phase 10 | `npm test` (Vitest + Supertest) | Passed (113/113) | 20 test files passed; added `tests/integration/managerDashboard.test.js` (5 tests) covering cross-canteen `403` isolation, dish/availability/review aggregation math, hidden review exclusion, insufficient-rating flagging, honest `null` unrated average, and private contact exclusion. |
 | 2026-12-19 | Phase 10 | `npm run lint` & `npm run build` | Passed | ESLint 0 errors, Vite build succeeded (`1874 modules transformed`). |
+| 2026-12-19 | Phase 11 | `npm test` (Vitest + Supertest) | Passed (123/123) | 21 test files passed; added `tests/integration/admin.test.js` (10 tests) covering admin RBAC (`401`/`403`), privilege-escalation/mass-assignment rejection, user search/filter/pagination, role/status changes with session revocation and audit entries, last-active-admin protection (`422`), platform overview/analytics, audit log filtering/pagination, review moderation/reconciliation audit hooks, and admin provisioning validation/creation/duplicate rejection. |
+| 2026-12-19 | Phase 11 | `npm run lint` & `npm run build` | Passed | ESLint 0 errors, Vite production build succeeded. |
+| 2026-12-19 | Phase 11 | `node server/scripts/provisionAdmin.js --help` | Passed | Printed usage with no default credentials; did not connect to any database. |
+| 2026-12-19 | Phase 11 | Browser check of `/admin` console | Not run | No browser session was driven for this phase; verify on desktop and mobile after signing in as an administrator. |
 
 ## 3. Planned Test Milestones
 
@@ -71,6 +75,6 @@ Only record tests that were **actually executed** and their honest results. Neve
 - **Phase 4:** Auth integration tests: email signup/verify, duplicate `409`, wrong password `401`, refresh rotation & reuse detection, OTP attempt lockout, forgot-password enumeration resistance.
 - **Phase 5:** Review & favourite tests: one review per `(user, dish)`, edit/delete recalculating `avgRating` & `ratingBreakdown`, cross-user edit rejected `403`, report deduplication.
 - **Phase 6:** Manager RBAC tests: unassigned canteen access returns `403`, price update creates `PriceHistory`, invalid upload MIME/size rejected `400`.
-- **Phase 7:** Admin tests: non-admin rejected `403`, moderation hide/remove recomputes dish rating and writes `AuditLog`, manager assignment updates access.
+- **Phase 7:** Admin tests: non-admin rejected `403`, moderation hide/remove recomputes dish rating and writes `AuditLog`, manager assignment updates access. (Covered in Phase 8/11 tests.)
 - **Phase 8:** k6 load test script executed locally against staging/Atlas replica set targeting `1,000+` user profile (read-heavy 85% discovery / 15% auth & review writes).
   - Local command (once script exists): `k6 run tests/load/discovery.js`
